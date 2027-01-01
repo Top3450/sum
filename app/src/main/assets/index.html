@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เครื่องสุ่มเลข</title>
+<meta name="claude:search" content="แอพสุ่มเลข (random number generator) เลือกได้ว่ากี่หลักโดยไม่จำกัดความยาว สุ่มเป็นตัวเลขล้วน ใส่ขีดคั่น สุ่มหลายชุดพร้อมกัน แล้วคัดลอกหรือบันทึกเป็นไฟล์ เปิดเพิ่มตัวอักษรหรือสัญลักษณ์ได้ถ้าต้องการ หน้าตาเป็นเครื่องพิมพ์ตั๋วสีแดงที่มีกระดาษขาวเลื่อนออกมา ใช้ทำ PIN, OTP หรือรหัสตัวเลข">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=IBM+Plex+Sans+Thai:wght@400;600&family=Spline+Sans+Mono:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--red:light-dark(#d42b1c,#9c2014);--deep:light-dark(#3a0b0a,#210706);--well:light-dark(#571513,#3a0f0d);--paper:light-dark(#fff,#f3e8e6);--ink:#1f0a09;--sun:#ffd60a;--soft:#ffd9d3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--deep)}
+body{margin:0;background:var(--deep);color:#fff;font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;min-height:44px;border-radius:10px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<script>
+/* สะพานเชื่อมกับแอพ Android: คัดลอก, บันทึกไฟล์, และปุ่มกรอกให้แอพอื่น */
+if(window.AndroidApp){
+ window.claude={use:n=>Promise.resolve(n==='downloads'?{save:async o=>{
+   const d=o.data,t=typeof d==='string'?d:d&&d.text?await d.text():new TextDecoder().decode(d);
+   if(!AndroidApp.save(String(o.filename||'random-number.txt'),String(t)))throw{code:'declined'};
+   return{status:'saved'}}}:null)};
+ const c=t=>{try{AndroidApp.copy(String(t));return Promise.resolve()}catch(e){return Promise.reject(e)}};
+ try{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:c}})}catch(e){try{navigator.clipboard={writeText:c}}catch(_){}}
+ addEventListener('DOMContentLoaded',()=>{
+   const box=document.getElementById('autobox');if(!box)return;
+   const wrap=document.createElement('div');wrap.style.cssText='margin-top:14px';
+   const b=document.createElement('button');b.id='xfill';b.type='button';
+   b.textContent='\u2328 กรอกให้แอพอื่น';
+   b.style.cssText='width:100%;min-height:48px;border:0;border-radius:10px;background:#210706;color:#fff;font:600 16px/1.2 Kanit,sans-serif';
+   b.onclick=()=>{AndroidApp.openAccessibility();};
+   const note=document.createElement('p');note.className='hint';
+   note.style.cssText='color:#ffd9d3;font-size:13px;margin:8px 0 0';
+   note.textContent='เปิดบริการ "สุ่มเลข – กรอกให้แอพอื่น" ในหน้าการช่วยเหลือ จะมีแผงลอยขึ้นมา แตะช่องในแอพอื่นแล้วกดกรอก';
+   wrap.appendChild(b);wrap.appendChild(note);box.insertAdjacentElement('afterend',wrap);
+ });
+}
+</script>
+
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+#machine{background:var(--red);padding:22px max(5vw,16px) 28px}
+h1{font:600 32px/1.1 Kanit,sans-serif;margin:0 0 18px}
+.slot{height:22px;border-radius:11px;background:var(--ink);box-shadow:inset 0 5px 0 #000,0 2px 0 #ffffff40;position:relative;z-index:1}
+.feed{overflow:hidden;margin:-11px 14px 0;padding-bottom:4px;container-type:inline-size}
+#paper{background:var(--paper);color:var(--ink);padding:34px 18px 30px;min-height:210px;display:flex;flex-direction:column;
+ -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/18px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/18px 100%}
+#paper.go{animation:out .38s cubic-bezier(.2,.8,.3,1)}
+@keyframes out{from{transform:translateY(-70%)}}
+#code{font-family:"Spline Sans Mono",ui-monospace,monospace;font-weight:600;margin:auto 0;text-align:center;line-height:1.25;overflow-wrap:anywhere;word-break:break-all;user-select:all;-webkit-user-select:all}
+#code.long{text-align:left;font-weight:500;line-height:1.5}
+#facts{margin:16px 0 0;padding-top:12px;border-top:2px dashed #1f0a0955;font-size:14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px}
+#pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;font-size:14px;text-align:center}
+#pager button{background:var(--ink);color:#fff;padding:0 14px;font-size:14px;flex:none}
+#pager button:disabled{opacity:.3}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin-top:16px}
+.acts button{background:var(--deep);padding:0 10px}
+.acts #draw{grid-column:1/-1;min-height:60px;background:var(--sun);color:var(--ink);font:600 21px/1.2 Kanit,sans-serif}
+.acts button:active{transform:translateY(2px)}.acts button:disabled{opacity:.45}
+#bar{height:10px;border-radius:5px;background:var(--deep);margin-top:14px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--sun)}
+#fieldbox{margin-top:14px}
+#fieldbox label{display:block;font:500 14px/1.3 Kanit,sans-serif;color:#fff;margin:0 0 6px}
+#field{width:100%;min-height:54px;border:0;border-radius:10px;background:#fff;color:var(--ink);padding:0 14px;
+ font:600 24px/1 "Spline Sans Mono",ui-monospace,monospace;letter-spacing:1px;text-overflow:ellipsis}
+#field:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#autobox{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#auto{background:var(--deep);color:#fff;padding:0 18px;font:600 16px/1.2 Kanit,sans-serif;flex:1 1 auto}
+#autobox.on #auto{background:var(--sun);color:var(--ink)}
+#spds{margin:0;flex:none}
+#spds button{background:var(--deep);padding:0 12px;min-height:38px;font-size:14px}
+#spds button[aria-pressed=true]{background:var(--soft);color:var(--ink)}
+#msg{min-height:25px;margin:10px 0 0;font-weight:600}
+</style>
+<main>
+<section id="machine">
+ <h1>เครื่องสุ่มเลข</h1>
+ <div class="slot"></div>
+ <div class="feed"><div id="paper">
+  <div id="code"></div>
+  <div id="pager" hidden><button id="prev">ก่อนหน้า</button><span id="where"></span><button id="next">ถัดไป</button></div>
+  <p id="facts"><span id="f1"></span><span id="f2"></span></p>
+ </div></div>
+ <div id="fieldbox"><label for="field">ช่องกรอก</label><input type="text" id="field" inputmode="numeric" autocomplete="off" aria-live="off"></div>
+ <div id="bar" hidden><i></i></div>
+ <div class="acts">
+  <button id="draw">สุ่มใหม่</button>
+  <button id="copy">คัดลอก</button>
+  <button id="save" hidden>บันทึกไฟล์</button>
+  <button id="back" disabled>ย้อนกลับ</button>
+ </div>
+ <div id="autobox">
+  <button id="auto">▶ เล่นอัตโนมัติ</button>
+  <div class="chips" id="spds"></div>
+ </div>
+ <p id="msg" role="status"></p>
+</section>
+
+<style>
+#set{padding:26px max(5vw,16px) 40px;display:grid;gap:24px;align-content:start}
+summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font:500 19px/1.3 Kanit,sans-serif;border-radius:10px;background:var(--well);padding:0 14px}summary::after{content:'+';font-size:24px}[open]>summary::after{content:'−'}[open]>summary{margin-bottom:12px}
+fieldset{border:0;margin:0;padding:0}
+legend,.lab{font:500 19px/1.3 Kanit,sans-serif;padding:0;margin:0 0 10px;display:block}
+.num{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px}
+.num button,.chips button{background:var(--well);font-weight:600}
+.num button{font-size:26px;line-height:1}
+input[type=text]{width:100%;min-height:52px;border:0;border-radius:10px;background:#fff;color:var(--ink);padding:0 14px;font-size:18px}
+.num input{text-align:center;font:600 26px/1 "Spline Sans Mono",monospace}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{padding:0 14px}
+.chips button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
+.hint{color:var(--soft);font-size:14px;margin:8px 0 0}
+#list{padding:26px max(5vw,16px) 48px;background:var(--well)}
+#rows{list-style:none;margin:0;padding:0}
+#rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid #ffffff2b}
+#rows .v{background:none;text-align:left;padding:10px 0;font:500 16px/1.4 "Spline Sans Mono",monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:0}
+#rows .on{color:var(--sun)}
+#rows .c{background:var(--deep);padding:0 14px;font-size:14px}
+#more{background:var(--deep);width:100%;margin-top:14px}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh}
+ #machine{padding:44px 44px 40px}h1{font-size:44px;margin-bottom:26px}#paper{min-height:300px}#set{padding:48px 44px}#list{grid-column:1/-1;padding-inline:44px}}
+</style>
+<section id="set">
+ <div>
+  <label class="lab" for="len">กี่หลัก</label>
+  <div class="num"><button id="lm" aria-label="ลดหนึ่งหลัก">−</button><input type="text" id="len" inputmode="numeric" autocomplete="off"><button id="lp" aria-label="เพิ่มหนึ่งหลัก">+</button></div>
+  <div class="chips" id="lens"></div>
+  <p class="hint" id="lhint"></p>
+ </div>
+ <fieldset><legend>ขีดคั่น</legend><div class="chips" id="grps" style="margin-top:0"></div></fieldset>
+ <div>
+  <label class="lab" for="cnt">กี่ชุด</label>
+  <div class="num"><button id="cm" aria-label="ลดหนึ่งชุด">−</button><input type="text" id="cnt" inputmode="numeric" autocomplete="off"><button id="cp" aria-label="เพิ่มหนึ่งชุด">+</button></div>
+  <p class="hint">ครั้งละไม่เกิน 1,000 ชุด และไม่ซ้ำกัน</p>
+ </div>
+ <details id="extra"><summary>เพิ่มตัวอักษรหรือสัญลักษณ์</summary>
+  <div class="chips" id="kinds" style="margin-top:0"></div>
+  <label class="hint" for="own" style="display:block;margin:12px 0 6px">เพิ่มตัวที่อยากใช้เอง (อังกฤษ เลข สัญลักษณ์)</label>
+  <input type="text" id="own" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="เช่น XYZ789">
+ </details>
+</section>
+<section id="list" hidden>
+ <h2 class="lab" id="lt"></h2><ol id="rows"></ol><button id="more" hidden>แสดงเพิ่ม</button>
+</section>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i),nf=n=>n.toLocaleString('en-US');
+const KIND={num:['0–9','0123456789'],up:['A–Z','ABCDEFGHIJKLMNOPQRSTUVWXYZ'],low:['a–z','abcdefghijklmnopqrstuvwxyz'],sym:['!@#$','!@#$%^&*()-_=+[]{};:,.?/']};
+const LENS=[4,6,8,12,16,32,100,1000,1000000],PAGE=600,KEEP=2e6,AUTO=2e6,CH=1<<20,KEY='random-number-v2',OLD='random-code-v1';
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+let S={len:6,cnt:1,num:true,up:false,low:false,sym:false,safe:false,own:'',grp:0,spd:'mid'};
+let cur=null,sel=0,page=0,shown=50,past=[],job=null,roll=0,timer,dl=null,stale=false;
+const SPEED={fast:['เร็ว',400],mid:['กลาง',1200],slow:['ช้า',3000]};
+let auto=false,autoT,typer;
+function typeInto(el,text,fast){clearInterval(typer);el.value='';let i=0;const d=fast?22:45;
+  typer=setInterval(()=>{if(i>=text.length){clearInterval(typer);return}el.value=text.slice(0,++i)},d)}
+
+const pool=()=>{let s='';for(const k in KIND)if(S[k])s+=KIND[k][1];s+=S.own;
+  if(S.safe)s=s.replace(/[0Oo1IlL]/g,'');return[...new Set(s)].join('')};
+const fmt=(t,g=S.grp)=>g?t.replace(new RegExp(`.{${g}}(?=.)`,'gs'),'$&-'):t;
+const size=n=>n<1e6?nf(Math.ceil(n/1e3))+' KB':n<1e9?nf(Math.round(n/1e5)/10)+' MB':nf(Math.round(n/1e8)/10)+' GB';
+const say=t=>$('msg').textContent=t;
+
+// สุ่มด้วย crypto และทิ้งค่าที่ทำให้บางตัวออกบ่อยกว่าตัวอื่น
+const rnd=new Uint8Array(65536);let ri=rnd.length;
+function fill(out,codes){const n=codes.length,lim=256-256%n;let i=0;
+  while(i<out.length){if(ri===rnd.length){crypto.getRandomValues(rnd);ri=0}
+    const b=rnd[ri++];if(b<lim)out[i++]=codes[b%n]}}
+const dec=new TextDecoder();
+async function make(len,codes,j,tick){
+  const parts=[];let left=len,t=performance.now();
+  while(left>0){const u=new Uint8Array(Math.min(CH,left));fill(u,codes);left-=u.length;
+    parts.push(len<=KEEP?dec.decode(u):new Blob([u]));tick(u.length);
+    if(performance.now()-t>40){await new Promise(r=>setTimeout(r));t=performance.now();if(j.stop)throw'stop'}}
+  return len<=KEEP?{len,str:parts.join('')}:{len,blob:new Blob(parts,{type:'text/plain'})}}
+const part=async(c,a,b)=>c.str!=null?c.str.slice(a,b):await c.blob.slice(a,b).text();
+
+async function draw(){
+  clearTimeout(timer);
+  if(job){job.stop=true;return}
+  const p=pool(),{len,cnt}=S;
+  if(!p)return say('เลือกตัวอักษรอย่างน้อยหนึ่งแบบก่อน');
+  if(!Number.isSafeInteger(len))return say('ตัวเลขนี้ใหญ่เกินกว่าเครื่องจะนับได้');
+  if(len*Math.log10(p.length)<4&&p.length**len<cnt)return say(`${nf(len)} หลักมีแค่ ${nf(p.length**len)} แบบ ไม่พอสำหรับ ${nf(cnt)} ชุด`);
+  const j=job={stop:false},codes=[...p].map(c=>c.charCodeAt(0)),all=len*cnt,items=[],seen=new Set();let done=0;
+  const big=all>AUTO;say('');
+  if(big){$('bar').hidden=false;$('draw').textContent='หยุด'}
+  const tick=n=>{done+=n;if(big)$('bar').firstChild.style.width=$('msg').textContent=Math.min(100,Math.floor(done/all*100))+'%'};
+  try{while(items.length<cnt){const c=await make(len,codes,j,tick);
+      if(len<=64){if(seen.has(c.str))continue;seen.add(c.str)}items.push(c)}
+    if(cur){past.push(cur);if(past.length>20)past.shift()}
+    cur={items,n:p.length};sel=page=0;shown=50;stale=false;say('');show(true)
+  }catch(e){say(e==='stop'?'หยุดแล้ว เลขเดิมยังอยู่':'หน่วยความจำของเครื่องนี้ไม่พอ ลองลดจำนวนหลัก')}
+  job=null;$('bar').hidden=true;$('bar').firstChild.style.width=0;label()}
+
+function label(){const n=S.len*S.cnt;
+  $('draw').textContent=job?'หยุด':stale&&n>AUTO?`สุ่ม ${nf(S.len)} หลัก (${size(n)})`:'สุ่มใหม่';
+  $('back').disabled=!past.length;
+  $('lhint').textContent=n>AUTO?`ใช้ที่เก็บราว ${size(n)} กดปุ่มสีเหลืองเพื่อเริ่ม`:'พิมพ์กี่หลักก็ได้ ไม่จำกัด';
+  $('auto').textContent=auto?'■ หยุดอัตโนมัติ':'▶ เล่นอัตโนมัติ';$('autobox').classList.toggle('on',auto)}
+
+function toggleAuto(){auto=!auto;clearTimeout(autoT);if(job)job.stop=true;label();
+  if(auto)loop()}
+async function loop(){if(!auto)return;clearTimeout(timer);
+  try{await draw()}catch{}
+  if(auto)autoT=setTimeout(loop,SPEED[S.spd]?.[1]||1200)}
+
+async function show(anim){
+  if(!cur)return;const c=cur.items[sel],el=$('code'),me=++roll,g=S.grp;
+  const raw=await part(c,page*PAGE,(page+1)*PAGE);if(me!==roll)return;
+  const t=fmt(raw,g),m=t.length;
+  el.className=m>40?'long':'';
+  el.style.fontSize=m<=16?`min(92px,calc((100cqw - 40px)/${(m*.625).toFixed(2)}))`:m<=40?'27px':m<=160?'20px':'16px';
+  const pages=Math.ceil(c.len/PAGE);$('pager').hidden=pages<2;
+  $('where').textContent=`หลักที่ ${nf(page*PAGE+1)}–${nf(Math.min(c.len,(page+1)*PAGE))}`;
+  $('prev').disabled=!page;$('next').disabled=page>=pages-1;
+  const fb=$('fieldbox'),F=$('field');
+  if(c.len<=64&&!page){fb.hidden=false;if(anim&&!calm.matches)typeInto(F,t,S.spd==='fast');else{clearInterval(typer);F.value=t}}
+  else{fb.hidden=true;clearInterval(typer);F.value=''}
+  $('f1').textContent=nf(c.len)+' หลัก';
+  const x=c.len*Math.log10(cur.n);
+  if(x<15)$('f2').textContent=`เป็นไปได้ ${nf(Math.round(cur.n**c.len))} แบบ`;
+  else{const s=document.createElement('sup');s.textContent=nf(Math.floor(x));$('f2').replaceChildren('เป็นไปได้ราว 10',s,' แบบ')}
+  rows();$('back').disabled=!past.length;
+  if(anim&&!calm.matches){const p=$('paper');p.classList.remove('go');void p.offsetWidth;p.classList.add('go');
+    if(m<=64){const a=[...pool()||raw],t0=performance.now();const step=now=>{if(me!==roll)return;
+        const k=Math.floor((now-t0)/450*m);if(k>=m){el.textContent=t;return}
+        el.textContent=t.slice(0,Math.max(0,k))+[...t.slice(Math.max(0,k))].map(ch=>g&&ch==='-'?ch:a[Math.random()*a.length|0]).join('');requestAnimationFrame(step)};
+      el.textContent=t;requestAnimationFrame(step);return}}
+  el.textContent=t}
+
+async function rows(){const L=cur.items;$('list').hidden=L.length<2;if(L.length<2)return $('rows').replaceChildren();
+  const mine=cur,heads=await Promise.all(L.slice(0,shown).map(c=>part(c,0,60)));if(mine!==cur)return;
+  $('lt').textContent=`ทั้งหมด ${nf(L.length)} ชุด`;
+  $('rows').replaceChildren(...heads.map((h,i)=>{const li=document.createElement('li'),v=document.createElement('button'),c=document.createElement('button');
+    v.className='v'+(i===sel?' on':'');v.textContent=fmt(h)+(L[i].len>60?'…':'');v.onclick=()=>{sel=i;page=0;show()};
+    c.className='c';c.textContent='คัดลอก';c.setAttribute('aria-label','คัดลอกชุดที่ '+(i+1));c.onclick=()=>copy([L[i]]);li.append(v,c);return li}));
+  $('more').hidden=L.length<=shown}
+
+async function copy(list){
+  const n=list.reduce((a,c)=>a+c.len,0);
+  if(list.some(c=>c.blob)||n>2e7)return say('ยาวเกินคลิปบอร์ด'+(dl?' ใช้ปุ่มบันทึกไฟล์แทน':''));
+  try{await navigator.clipboard.writeText(list.map(c=>fmt(c.str)).join('\n'));say(list.length>1?`คัดลอกแล้ว ${nf(list.length)} ชุด`:'คัดลอกแล้ว')}
+  catch{const r=document.createRange();r.selectNodeContents($('code'));getSelection().removeAllRanges();getSelection().addRange(r);say('คัดลอกอัตโนมัติไม่ได้ เลือกเลขไว้ให้แล้ว กดค้างเพื่อคัดลอก')}}
+
+async function save(){if(!cur)return;const out=[],g=S.grp;$('save').disabled=true;
+  try{for(const c of cur.items){if(out.length)out.push('\n');
+      if(!g||c.str!=null)out.push(c.str!=null?fmt(c.str,g):c.blob);
+      else for(let a=0,st=g*(1<<18);a<c.len;a+=st)out.push(new Blob([(a?'-':'')+fmt(await part(c,a,a+st),g)]))}
+    await dl.save({filename:'random-number.txt',data:new Blob(out)});say('บันทึกไฟล์แล้ว')}
+  catch(e){const k=e?.code;say(k==='declined'?'ยังไม่ได้บันทึก':k==='too_large'?'ไฟล์ใหญ่เกินที่แอพนี้บันทึกได้ (200 MB)':k==='rate_limited'?'รอสักครู่แล้วลองอีกครั้ง':k==='host_unavailable'?'แอพนี้บันทึกไฟล์ไม่ได้ เปิดหน้านี้ในเบราว์เซอร์แทน':'บันทึกไฟล์ไม่สำเร็จ')}
+  $('save').disabled=false}
+
+const chip=(t,on,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',on);b.onclick=f;return b};
+function ui(typing){
+  if(typing!=='len')$('len').value=nf(S.len);if(typing!=='cnt')$('cnt').value=nf(S.cnt);if(typing!=='own')$('own').value=S.own;
+  $('lens').replaceChildren(...LENS.map(n=>chip(n===1e6?'1 ล้าน':nf(n),S.len===n,()=>set({len:n}))),chip('×10',false,()=>set({len:S.len*10})));
+  $('kinds').replaceChildren(...Object.entries(KIND).map(([k,v])=>chip(v[0],S[k],()=>set({[k]:!S[k]}))),chip('ตัดตัวที่คล้ายกัน 0 O 1 I L',S.safe,()=>set({safe:!S.safe})));
+  $('grps').replaceChildren(...[0,3,4,5].map(n=>chip(n?`ทุก ${n} ตัว`:'ไม่คั่น',S.grp===n,()=>set({grp:n}))));
+  $('spds').replaceChildren(...Object.entries(SPEED).map(([k,v])=>chip(v[0],S.spd===k,()=>set({spd:k}))));label()}
+function set(o,typing){Object.assign(S,o);try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
+  if('grp'in o||'spd'in o){ui();if('grp'in o&&!auto)show();return}
+  stale=true;ui(typing);
+  if(auto)return;
+  if(job)job.stop=true;clearTimeout(timer);
+  if(!pool())return say('เลือกตัวอักษรอย่างน้อยหนึ่งแบบก่อน');
+  say('');if(S.len*S.cnt<=AUTO)timer=setTimeout(function go(){job?timer=setTimeout(go,60):draw()},typing?350:60)}
+const num=(id,k,max)=>{const e=$(id);
+  e.oninput=()=>{const v=+e.value.replace(/\D/g,'');if(v>0)set({[k]:Math.min(v,max)},id)};
+  e.onblur=()=>e.value=nf(S[k]);e.onfocus=()=>e.select();e.onkeydown=ev=>{if(ev.key==='Enter'){e.blur();draw()}}};
+num('len','len',Infinity);num('cnt','cnt',1000);
+$('lm').onclick=()=>set({len:Math.max(1,S.len-1)});$('lp').onclick=()=>set({len:S.len+1});
+$('cm').onclick=()=>set({cnt:Math.max(1,S.cnt-1)});$('cp').onclick=()=>set({cnt:Math.min(1000,S.cnt+1)});
+$('own').oninput=e=>{const v=e.target.value,ok=v.replace(/[^!-~]/g,'');if(ok!==v)e.target.value=ok;set({own:ok},'own');if(ok!==v)say('ใช้ได้เฉพาะอังกฤษ เลข และสัญลักษณ์')};
+$('draw').onclick=draw;$('copy').onclick=()=>cur&&copy(cur.items);$('save').onclick=save;$('auto').onclick=toggleAuto;
+$('back').onclick=()=>{if(past.length){cur=past.pop();sel=page=0;shown=50;show(true);say('เลขชุดก่อนหน้า')}};
+$('prev').onclick=()=>{page--;show()};$('next').onclick=()=>{page++;show()};$('more').onclick=()=>{shown+=100;rows()};
+
+function start(d){let o={};if(d?.v!==2)d={len:d?.len,cnt:d?.cnt,grp:d?.grp};try{o=JSON.parse(localStorage.getItem(KEY));if(!o){const{len,cnt,grp}=JSON.parse(localStorage.getItem(OLD))||{};o={len,cnt,grp}}}catch{o={}}
+  for(const k in S)for(const s of[o,d||{}])if(typeof s[k]===typeof S[k])S[k]=s[k];
+  if(!(S.len>=1)||S.len>AUTO)S.len=6;if(!(S.cnt>=1&&S.cnt<=1000))S.cnt=1;if(S.len*S.cnt>AUTO)S.cnt=1;
+  if(!SPEED[S.spd])S.spd='mid';
+  if(!pool())S.num=true;$('extra').open=S.up||S.low||S.sym||S.safe||!S.num||!!S.own;ui();draw()}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({...S,v:2}));hot?.ready?hot.ready(start):start(hot?.data);
+window.claude?.use?.('downloads').then(d=>{if(d){dl=d;$('save').hidden=false}}).catch(()=>{});
+}
+</script>
+</body></html>

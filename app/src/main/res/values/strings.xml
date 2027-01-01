@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">สุ่มเลข</string>
+    <string name="svc_name">สุ่มเลข – กรอกให้แอพอื่น</string>
+    <string name="svc_desc">สุ่มเลขแล้วกรอกลงช่องที่กำลังพิมพ์ในแอพอื่นอัตโนมัติ มีแผงลอยควบคุม ใช้กับช่องกรอกข้อความทั่วไป</string>
+</resources>

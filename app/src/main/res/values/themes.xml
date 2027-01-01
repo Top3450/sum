@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.RandomNumber" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/brand_red</item>
+        <item name="android:statusBarColor">@color/brand_red</item>
+        <item name="android:navigationBarColor">@color/brand_deep</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
