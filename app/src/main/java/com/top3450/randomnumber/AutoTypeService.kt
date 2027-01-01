@@ -36,11 +36,13 @@ class AutoTypeService : AccessibilityService() {
     private var len = 6
     private var auto = false
     private var spd = 1
+    private var enter = true
     private val speeds = listOf("เร็ว" to 700L, "กลาง" to 1500L, "ช้า" to 3000L)
 
     private var btnAuto: Button? = null
     private var lblLen: TextView? = null
     private var lblSpd: Button? = null
+    private var btnEnter: Button? = null
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -69,10 +71,14 @@ class AutoTypeService : AccessibilityService() {
         return sb.toString()
     }
 
+    private fun focusedEditable(): AccessibilityNodeInfo? {
+        val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        return if (node != null && node.isEditable) node else null
+    }
+
     private fun typeOnce(quiet: Boolean) {
-        val root = rootInActiveWindow
-        val node = root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        if (node == null || !node.isEditable) {
+        val node = focusedEditable()
+        if (node == null) {
             if (!quiet) toast("แตะช่องกรอกในแอพที่ต้องการก่อน")
             return
         }
@@ -81,6 +87,14 @@ class AutoTypeService : AccessibilityService() {
             AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, number()
         )
         node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+
+        // กด Enter หลังใส่เลข (ส่ง/ไปช่องถัดไป) แล้วรอบต่อไปจะทำกับช่องที่โฟกัสใหม่
+        if (enter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            h.postDelayed({
+                val n = focusedEditable() ?: return@postDelayed
+                n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+            }, 150)
+        }
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
@@ -126,6 +140,12 @@ class AutoTypeService : AccessibilityService() {
             setOnClickListener { spd = (spd + 1) % speeds.size; refresh() }
         }
 
+        // กด Enter หลังกรอก
+        btnEnter = Button(this).apply {
+            textSize = 13f
+            setOnClickListener { enter = !enter; refresh() }
+        }
+
         // ปุ่มกรอก
         val rowAct = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val once = Button(this).apply {
@@ -145,7 +165,7 @@ class AutoTypeService : AccessibilityService() {
             setTextColor(Color.parseColor("#FFD9D3")); textSize = 11f
         }
 
-        root.addView(head); root.addView(rowLen); root.addView(lblSpd); root.addView(rowAct); root.addView(hint)
+        root.addView(head); root.addView(rowLen); root.addView(lblSpd); root.addView(btnEnter); root.addView(rowAct); root.addView(hint)
 
         @Suppress("DEPRECATION")
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1)
@@ -196,6 +216,7 @@ class AutoTypeService : AccessibilityService() {
     private fun refresh() {
         lblLen?.text = "$len หลัก"
         lblSpd?.text = "ความเร็ว: ${speeds[spd].first}"
+        btnEnter?.text = if (enter) "กด Enter หลังกรอก: เปิด" else "กด Enter หลังกรอก: ปิด"
         btnAuto?.text = if (auto) "■ หยุด" else "▶ อัตโนมัติ"
     }
 
